@@ -51,6 +51,13 @@ function pickYtdlp(dir, userDir) {
   return !bv || compareVersions(uv, bv) >= 0 ? { exe: userCopy, version: uv } : { exe: bundled, version: bv };
 }
 
+// Motore di trascrizione (whisper.cpp): cartella bin/<piattaforma>/whisper/ (con le sue DLL accanto) oppure PATH
+function locateWhisper(dir) {
+  const names = [path.join(dir, 'whisper', exeName('whisper-cli')), path.join(dir, exeName('whisper-cli'))];
+  for (const f of names) { try { if (fs.statSync(f).isFile()) { if (process.platform !== 'win32') { try { fs.chmodSync(f, 0o755); } catch (_) { /* ok */ } } return f; } } catch (_) { /* prossimo */ } }
+  return which('whisper-cli');
+}
+
 function resolveAll(dir, userDir) {
   const picked = pickYtdlp(dir, userDir);
   const ytdlp = picked.exe;
@@ -63,7 +70,7 @@ function resolveAll(dir, userDir) {
     const p = locate(dir, n);
     if (p) { jsRuntime = `${n}:${p}`; break; }
   }
-  return { ytdlp, ytdlpVersion: picked.version || (ytdlp ? versionOf(ytdlp) : null), ffmpeg, ffmpegUpdated: !!ffmpegUser, ffmpegVersion: ffmpeg ? versionOf(ffmpeg) : null, ffmpegDir: ffmpeg ? path.dirname(ffmpeg) : null, jsRuntime, binDir: dir };
+  return { whisper: locateWhisper(dir), ytdlp, ytdlpVersion: picked.version || (ytdlp ? versionOf(ytdlp) : null), ffmpeg, ffmpegUpdated: !!ffmpegUser, ffmpegVersion: ffmpeg ? versionOf(ffmpeg) : null, ffmpegDir: ffmpeg ? path.dirname(ffmpeg) : null, jsRuntime, binDir: dir };
 }
 
 module.exports = { binDir, resolveAll, versionOf, plat };

@@ -234,6 +234,66 @@
   </div>
 </template>
 
+<!-- ======================= SOTTOTITOLI ======================= -->
+<template id="tpl-subs">
+  <div class="wrap">
+    <h1>Sottotitoli</h1>
+    <p class="sub">Trasforma il parlato di un video (o di un audio) in un file <b>.srt</b> con 1 o 2 parole per sottotitolo. Lavora sul tuo computer: nulla viene caricato online.</p>
+    <p class="notice-box" data-el="enginewarn" hidden></p>
+    <div class="drop compact" data-el="drop" tabindex="0" role="button"><strong>Trascina qui i video</strong><span>MP4, MOV, MKV, MP3, WAV… oppure clicca per sceglierli</span></div>
+    <ul class="files" data-el="list"></ul>
+
+    <div class="optpanel">
+      <h3>Opzioni</h3>
+      <div class="row tight">
+        <div class="ctl">Parole per sottotitolo
+          <div class="seg" data-el="persub"><button data-v="1">1</button><button data-v="2">2</button></div></div>
+        <label class="ctl">Lingua
+          <select data-el="lang" class="field">
+            <option value="auto">Rileva automaticamente</option><option value="it">Italiano</option><option value="en">Inglese</option>
+            <option value="es">Spagnolo</option><option value="fr">Francese</option><option value="de">Tedesco</option><option value="pt">Portoghese</option>
+          </select></label>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" data-el="fill"> Evita sfarfallii tra sottotitoli vicini</label>
+        <label class="check"><input type="checkbox" data-el="vad"> Ignora i silenzi (più preciso, evita frasi inventate)</label>
+        <label class="check"><input type="checkbox" data-el="side"> Salva il .srt accanto al video (altrimenti nella cartella di output qui sotto)</label>
+      </div>
+    </div>
+
+    <div class="optpanel">
+      <h3>Modello di riconoscimento</h3>
+      <div class="row tight">
+        <label class="ctl">Modello <select data-el="model" class="field"></select></label>
+        <div class="modelstate">
+          <span data-el="modelinfo"></span>
+          <div class="btns">
+            <button class="btn small ghost" data-el="mdl-get">Scarica modello</button>
+            <button class="btn small danger" data-el="mdl-cancel" hidden>Annulla</button>
+            <button class="btn small ghost" data-el="mdl-del" hidden>Elimina</button>
+          </div>
+        </div>
+      </div>
+      <div class="progress" data-el="mdl-progress" hidden><div class="progress-bar" data-el="mdl-bar"></div></div>
+      <p class="hint" data-el="mdl-desc"></p>
+      <p class="hint">Più il modello è grande, più è preciso ma più è lento. Si scarica una sola volta.</p>
+    </div>
+
+    <div class="actions"><button class="btn solid" data-el="go">Crea sottotitoli (.srt)</button></div>
+
+    <div class="bgprev" data-el="preview" hidden>
+      <p class="hint" data-el="prevcap"></p>
+      <pre class="diagout" data-el="prevtext"></pre>
+    </div>
+
+    <details class="optpanel diag">
+      <summary>Qualcosa non va? Verifica il motore</summary>
+      <div class="btns" style="margin-top:10px"><button class="btn small ghost" data-el="check">Verifica motore</button><button class="btn small ghost" data-el="diagcopy" hidden>Copia rapporto</button></div>
+      <pre class="diagout" data-el="diagout" hidden></pre>
+    </details>
+  </div>
+</template>
+
 <!-- ======================= STRUMENTO A RICETTA ======================= -->
 <template id="tpl-recipe">
   <div class="wrap">
@@ -371,6 +431,7 @@
 <script src="tools/drone.js"></script>
 <script src="tools/qr.js"></script>
 <script src="tools/recipe.js"></script>
+<script src="tools/subs.js"></script>
 <script src="tools/home.js"></script>
 <script src="tools/settings.js"></script>
 <script src="app.js"></script>

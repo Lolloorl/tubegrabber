@@ -1,7 +1,7 @@
 {
   "name": "tubegrabber",
   "productName": "TubeGrabber",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "TubeGrabber - Professional Suite (By Lorenzo Orlandi)",
   "author": "Lorenzo Orlandi",
   "license": "UNLICENSED",
@@ -9,7 +9,7 @@
   "scripts": {
     "postinstall": "node scripts/copy-vendor.js",
     "start": "electron .",
-    "test": "node --test test/core.test.js",
+    "test": "node --test test/core.test.js test/subs.test.js",
     "dist:win": "electron-builder --win nsis --x64",
     "dist:mac": "electron-builder --mac dmg"
   },

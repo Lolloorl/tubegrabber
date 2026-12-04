@@ -28,12 +28,13 @@ function run(job, exe, args, onLine, opts = {}) {
       proc = spawn(exe, args, {
         windowsHide: true,
         detached: process.platform !== 'win32',
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: [opts.input ? 'pipe' : 'ignore', 'pipe', 'pipe'],
         cwd: opts.cwd || undefined
       });
     } catch (e) { return resolve({ code: -1, error: e.message }); }
 
     job.procs.add(proc);
+    if (opts.input) { proc.stdin.on('error', () => {}); proc.stdin.end(opts.input); }
     const makeFeeder = () => {
       let buf = '';
       return {

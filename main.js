@@ -13,10 +13,36 @@ const { createStore } = require('./src/main/settings');
 const { mailUrls } = require('./src/main/support');
 const { loadAll } = require('./src/main/recipes-load');
 const { shortenUrl } = require('./src/main/shortener');
+const whisperMod = require('./src/main/whisper');
+const modeldl = require('./src/main/modeldl');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config', 'app-config.json'), 'utf8'));
 const jobs = new Map();
 let win = null, store = null, bins = null, userBin = '';
+const whisperDir = () => path.join(app.getPath('userData'), 'models-whisper');
+const whisperDownloads = new Map();     // scaricamenti di modelli in corso (per poterli annullare)
+let capsCache = null;
+
+// cosa sa fare questa versione di whisper-cli (letto dal suo testo di aiuto)
+function readWhisperCaps(exe) {
+  return new Promise((resolve) => {
+    require('child_process').execFile(exe, ['-h'], { timeout: 20000, windowsHide: true, cwd: path.dirname(exe), maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+      const text = String(stdout || '') + String(stderr || '');
+      if (!text.trim()) return resolve({ error: err ? err.message : 'nessuna risposta dal programma' });
+      resolve({ ...whisperMod.helpCaps(text), help: text.split(/\r?\n/).slice(0, 4).join(' | ') });
+    });
+  });
+}
+const whisperCtx = () => ({
+  dir: whisperDir(),
+  isInstalled: (id) => { const m = whisperMod.status(whisperDir()).find((x) => x.id === id); return !!(m && m.installed); },
+  caps: async () => { if (!bins.whisper) return { error: 'motore non presente' }; if (!capsCache || capsCache.exe !== bins.whisper) capsCache = { exe: bins.whisper, caps: await readWhisperCaps(bins.whisper) }; return capsCache.caps; },
+  ensureVad: async () => {
+    const dir = whisperDir();
+    if (modeldl.statusFor(dir, [whisperMod.VAD])[0].installed) return true;
+    try { await modeldl.download(whisperMod.VAD, { dir, fetchFn: (u, o) => net.fetch(u, o) }); return true; } catch (_) { return false; }
+  }
+});
 let recipeMap = new Map(), recipeInfo = { tools: [], problems: [], source: 'inclusi' };
 const BG = '#0e1014';
 
@@ -130,7 +156,7 @@ app.whenReady().then(() => {
   }, 6000);
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { for (const j of jobs.values()) cancelJob(j); });
+app.on('before-quit', () => { for (const j of jobs.values()) cancelJob(j); for (const c of whisperDownloads.values()) c.abort(); });
 
 // ------------------------------------------------------------------ IPC
 const toolStatus = () => ({ ytdlp: !!bins.ytdlp, ytdlpVersion: bins.ytdlpVersion, ffmpeg: !!bins.ffmpeg, ffmpegVersion: bins.ffmpegVersion, ffmpegUpdated: bins.ffmpegUpdated, jsRuntime: !!bins.jsRuntime, canUpdateFfmpeg: process.platform === 'win32' });
@@ -161,11 +187,11 @@ ipcMain.handle('job:start', (e, { id, tool, payload }) => {
   const send = (ev) => { if (!e.sender.isDestroyed()) e.sender.send('job:event', { id, ...ev }); };
   (async () => {
     let result;
-    try { result = await flow(job, payload || {}, send, { bins: bins, writeLog: writeLog(job), recipes: recipeMap }); }
+    try { result = await flow(job, payload || {}, send, { bins: bins, writeLog: writeLog(job), recipes: recipeMap, whisper: whisperCtx() }); }
     catch (err) { result = { status: 'error', message: 'Errore imprevisto: ' + (err && err.message || err) }; }
     jobs.delete(id);
     const ok = result.status === 'ok' || result.status === 'warn';
-    if (payload && payload.openFolder && ok && payload.outDir) shell.openPath(payload.outDir);
+    if (payload && payload.openFolder && ok && (result.openDir || payload.outDir)) shell.openPath(result.openDir || payload.outDir);
     // notifica di sistema solo se l'utente non sta guardando la finestra
     if (store.get().notify && result.status !== 'cancelled' && Notification.isSupported() && win && !win.isDestroyed() && !win.isFocused()) {
       const n = new Notification({ title: result.status === 'ok' ? 'TubeGrabber · Fatto!' : 'TubeGrabber · Attenzione', body: String(result.message || '').slice(0, 200), silent: false });
@@ -201,6 +227,34 @@ ipcMain.handle('support:send', (_e, { kind, subject, text }) => {
 });
 
 ipcMain.handle('qr:shorten', (_e, { url, alias }) => shortenUrl({ url, alias, fetchFn: (u, o) => net.fetch(u, o) }));
+// ---- sottotitoli: modelli e motore
+ipcMain.handle('whisper:list', async () => {
+  const dir = whisperDir(), caps = await whisperCtx().caps();
+  return { models: whisperMod.status(dir), engine: { found: !!bins.whisper, caps: caps.error ? null : caps, error: caps.error || null } };
+});
+ipcMain.handle('whisper:download', async (e, id) => {
+  const entry = whisperMod.byId(id);
+  if (!entry) return { ok: false, error: 'Modello sconosciuto.' };
+  if (whisperDownloads.has(id)) return { ok: false, error: 'Scaricamento già in corso.' };
+  const ctl = new AbortController(); whisperDownloads.set(id, ctl);
+  const send = (p) => { if (!e.sender.isDestroyed()) e.sender.send('whisper:progress', { id, ...p }); };
+  let last = 0;
+  try {
+    send({ state: 'start', received: 0, total: 0 });
+    const r = await modeldl.download(entry, { dir: whisperDir(), fetchFn: (u, o) => net.fetch(u, o), signal: ctl.signal,
+      onProgress: (p) => { const now = Date.now(); if (now - last > 150) { last = now; send({ state: 'progress', ...p }); } } });
+    send({ state: 'done' });
+    return { ok: true, bytes: r.bytes };
+  } catch (err) {
+    const cancelled = ctl.signal.aborted;
+    const msg = cancelled ? 'Scaricamento annullato.' : (/fetch failed|ENOTFOUND|ECONN|network|ETIMEDOUT/i.test(String(err && (err.message + (err.cause && err.cause.code || '')))) ? 'Impossibile raggiungere il server: controlla la connessione a internet.' : 'Scaricamento non riuscito: ' + (err && err.message || err));
+    send({ state: cancelled ? 'cancelled' : 'error', error: msg });
+    return { ok: false, cancelled, error: msg };
+  } finally { whisperDownloads.delete(id); }
+});
+ipcMain.handle('whisper:cancel', (_e, id) => { const c = whisperDownloads.get(id); if (c) c.abort(); return !!c; });
+ipcMain.handle('whisper:remove', (_e, id) => { const m = whisperMod.byId(id); if (m) modeldl.removeFile(whisperDir(), m); return !!m; });
+
 ipcMain.handle('shell:openExternal', (_e, url) => { if (/^https:\/\//i.test(url)) { shell.openExternal(url); return true; } return false; });
 ipcMain.handle('shell:openFolder', (_e, dir) => (dir ? shell.openPath(dir) : false));
 

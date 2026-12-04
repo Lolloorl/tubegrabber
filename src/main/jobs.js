@@ -244,4 +244,5 @@ async function runRecipe(job, p, emit, ctx) {
   s.outputs = outputs; return s;
 }
 
-module.exports = { youtube: runYoutube, convert: runConvert, drone: runDrone, recipe: runRecipe };
+module.exports = {
+  subs: require('./jobs_subs').subs, youtube: runYoutube, convert: runConvert, drone: runDrone, recipe: runRecipe };

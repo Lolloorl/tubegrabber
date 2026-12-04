@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release a cui aggiungere i file Mac (es. v2.3.1)"
+        description: "Release a cui aggiungere i file Mac (es. v2.4.0)"
         required: true
-        default: "v2.3.1"
+        default: "v2.4.0"
 permissions:
   contents: write
 jobs:
@@ -65,6 +65,27 @@ jobs:
           if [ "${{ matrix.arch }}" = "arm64" ]; then
             bin/mac/yt-dlp --version; bin/mac/ffmpeg -version | head -1; bin/mac/deno --version | head -1
           fi
+
+      - name: Costruisci il motore di trascrizione per i sottotitoli (whisper.cpp)
+        continue-on-error: true     # se questo passaggio fallisce, l'app Mac si costruisce lo stesso ma senza sottotitoli
+        run: |
+          set -e
+          TAG=$(curl -fsSL https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest | grep '"tag_name"' | head -1 | cut -d '"' -f4)
+          echo "whisper.cpp versione: $TAG"
+          git clone --depth 1 --branch "$TAG" https://github.com/ggml-org/whisper.cpp.git whisper-src
+          cd whisper-src
+          if [ "${{ matrix.arch }}" = "arm64" ]; then
+            cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON
+          else
+            cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_OSX_ARCHITECTURES=x86_64 -DGGML_NATIVE=OFF -DGGML_METAL=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
+          fi
+          cmake --build build -j --config Release --target whisper-cli
+          cd ..
+          cp whisper-src/build/bin/whisper-cli bin/mac/whisper-cli
+          chmod +x bin/mac/whisper-cli
+          file bin/mac/whisper-cli
+          file bin/mac/whisper-cli | grep -q "${{ matrix.macho }}" || { echo "ERRORE: whisper-cli non è per ${{ matrix.label }}"; rm -f bin/mac/whisper-cli; exit 1; }
+          if [ "${{ matrix.arch }}" = "arm64" ]; then bin/mac/whisper-cli -h 2>&1 | head -3; fi
 
       - name: Costruisci l'applicazione
         run: |

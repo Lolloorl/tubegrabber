@@ -7,6 +7,7 @@
     youtube:  { name: 'Scarica',     color: '#ff5a5f', dock: true },
     convert:  { name: 'Converti',    color: '#f2a93b', dock: true },
     drone:    { name: 'Drone Sync',  color: '#9b7bff', dock: true },
+    subs:     { name: 'Sottotitoli', color: '#4aa8ff', dock: true },
     qr:       { name: 'QR Studio',   color: '#2fc4b2', dock: false },
     settings: { name: 'Impostazioni', color: '#8b93a7', dock: false }
   };

@@ -1,11 +1,11 @@
 {
-  "version": "2.3.1",
+  "version": "2.4.0",
   "mandatory": false,
-  "releaseDate": "2026-10-21",
-  "notes": "Link breve con nome personalizzato nei QR, versione per Mac Intel, sottotitoli, ruota video e foto nel convertitore.",
+  "releaseDate": "2026-11-05",
+  "notes": "Nuova pagina Sottotitoli: crea file .srt con 1 o 2 parole per sottotitolo, direttamente nell'app.",
   "downloads": {
-    "win": "https://github.com/Lolloorl/tubegrabber/releases/download/v2.3.1/TubeGrabber-2.3.1-win-x64.exe",
-    "mac": "https://github.com/Lolloorl/tubegrabber/releases/download/v2.3.1/TubeGrabber-2.3.1-mac-arm64.dmg",
-    "mac-x64": "https://github.com/Lolloorl/tubegrabber/releases/download/v2.3.1/TubeGrabber-2.3.1-mac-x64.dmg"
+    "win": "https://github.com/Lolloorl/tubegrabber/releases/download/v2.4.0/TubeGrabber-2.4.0-win-x64.exe",
+    "mac": "https://github.com/Lolloorl/tubegrabber/releases/download/v2.4.0/TubeGrabber-2.4.0-mac-arm64.dmg",
+    "mac-x64": "https://github.com/Lolloorl/tubegrabber/releases/download/v2.4.0/TubeGrabber-2.4.0-mac-x64.dmg"
   }
 }
